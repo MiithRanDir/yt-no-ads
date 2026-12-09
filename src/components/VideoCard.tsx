@@ -1,7 +1,7 @@
 import type { VideoItem } from '../lib/youtube'
 import { hasCached } from '../lib/videoCache'
 
-export default function VideoCard({ v, onPlay, onAdd }: { v: VideoItem; onPlay: (v: VideoItem) => void; onAdd?: (v: VideoItem) => void }) {
+export default function VideoCard({ v, onPlay, onAdd, onMix }: { v: VideoItem; onPlay: (v: VideoItem) => void; onAdd?: (v: VideoItem) => void; onMix?: (v: VideoItem) => void }) {
   const cached = hasCached(v.id)
   return (
     <div className="card" onClick={() => onPlay(v)}>
@@ -12,6 +12,15 @@ export default function VideoCard({ v, onPlay, onAdd }: { v: VideoItem; onPlay: 
       </div>
       <h3>{v.title}</h3>
       <p>{v.channel}</p>
+      {onMix && (
+        <button
+          className="mix"
+          title="🎲 Mix — เล่นต่อจากเพลงนี้เอง (radio)"
+          onClick={(e) => { e.stopPropagation(); onMix(v) }}
+        >
+          🎲
+        </button>
+      )}
       {onAdd && (
         <button
           className="add"

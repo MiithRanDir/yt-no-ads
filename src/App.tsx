@@ -6,7 +6,7 @@ import Player from './components/Player'
 import PlaylistPicker from './components/PlaylistPicker'
 import { useHistory } from './hooks/useHistory'
 import { usePlaylists } from './hooks/usePlaylists'
-import { debounce, fetchPlaylistItems, getTrending, searchVideos, type VideoItem } from './lib/youtube'
+import { debounce, fetchPlaylistItems, fetchRadio, getTrending, searchVideos, type VideoItem } from './lib/youtube'
 import { COST_PLAYLIST, getQuota, DAILY_LIMIT } from './lib/quota'
 import { parseYoutubeListId, exportJSON as playlistsToJSON } from './lib/playlists'
 import { advance, currentId, newRound, playId, repairOrder, retreat, type ShuffleRound, type ShuffleTrack } from './lib/shuffle'
@@ -118,6 +118,9 @@ export default function App() {
   const [queue, setQueue] = useState<VideoItem[]>([])
   const [qi, setQi] = useState(0)
   const [queuePid, setQueuePid] = useState<string | null>(null)
+  // ponytail: Mix (radio) — ต่อ queue อัตโนมัติเมื่อใกล้หมด ไม่กิน Data API quota
+  const [isMix, setIsMix] = useState(false)
+  const extendingRef = useRef(false)
   const [picker, setPicker] = useState<VideoItem | null>(null)
   const [notice, setNotice] = useState('')
   const [importUrl, setImportUrl] = useState('')
@@ -208,7 +211,8 @@ export default function App() {
         setQi(0)
         setQueuePid(null)
         setCurrent(s.item)
-        flash('▶ ต่อจากเพลงล่าสุด')
+        if (s.mix) { setIsMix(true); void extendMix(s.item) }
+        flash(s.mix ? '🎲 ต่อ Mix จากเพลงล่าสุด' : '▶ ต่อจากเพลงล่าสุด')
       }
     } catch { /* ข้าม */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -270,6 +274,7 @@ export default function App() {
     setCurrent(v)
     setQueue([])
     setQueuePid(null)
+    setIsMix(false)
     saveSession({ pid: null, qi: 0, item: v })
     push(v)
     window.scrollTo({ top: 0 })
@@ -282,10 +287,51 @@ export default function App() {
     setQueue(items)
     setQi(start)
     setQueuePid(pid)
+    setIsMix(false)
     setCurrent(items[start])
     saveSession({ pid, qi: start, item: items[start] })
     push(items[start])
     window.scrollTo({ top: 0 })
+  }
+
+  // 🎲 Mix: radio/autoplay จากคลิป seed — queue เติบโตเองเมื่อใกล้หมด (endless)
+  async function startMix(v: VideoItem) {
+    setLoading(true)
+    setError('')
+    try {
+      const radio = await fetchRadio(v.id)
+      setQueue([v, ...radio])
+      setQi(0)
+      setQueuePid(null)
+      setIsMix(true)
+      setCurrent(v)
+      saveSession({ pid: null, qi: 0, item: v, mix: true })
+      push(v)
+      window.scrollTo({ top: 0 })
+      flash(radio.length ? `🎲 Mix — ต่อให้อีก ${radio.length} เพลง (เติมเองอัตโนมัติ)` : '🎲 เริ่ม Mix')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'สร้าง Mix ไม่สำเร็จ')
+      play(v) // fallback: ยังเล่นเพลงที่กดได้แม้ดึง mix ไม่สำเร็จ
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // ดึง radio เพิ่มจากเพลงที่กำลังจะเล่น แล้ว append เฉพาะเพลงที่ยังไม่มีใน queue
+  async function extendMix(seed?: VideoItem) {
+    const base = seed ?? current
+    if (!base || extendingRef.current) return
+    extendingRef.current = true
+    try {
+      const more = await fetchRadio(base.id)
+      if (more.length === 0) return
+      setQueue((prev) => {
+        const have = new Set(prev.map((x) => x.id))
+        const add = more.filter((x) => !have.has(x.id))
+        return add.length ? [...prev, ...add] : prev
+      })
+    } catch { /* รอบหน้ากด next ค่อยลองใหม่ */ }
+    finally { extendingRef.current = false }
   }
 
   // id จากรอบสุ่ม → ตำแหน่งใน queue (ไม่เจอ = เพลงเพิ่งถูกลบออกไป → ถอยกลับไปไล่ลำดับปกติ)
@@ -297,7 +343,9 @@ export default function App() {
   function next() {
     if (queue.length === 0) return
     let n: number
-    if (shuffleOn && queue.length > 1) {
+    if (isMix) {
+      n = (qi + 1) % queue.length // Mix = ไล่ตามลำดับ radio ของ YouTube (ไม่ใช้ smart shuffle)
+    } else if (shuffleOn && queue.length > 1) {
       const r = advance(ensureRound(queue, queuePid, current?.id ?? queue[qi].id), tracksOf(queue))
       roundRef.current = r
       saveRound(queuePid)
@@ -307,14 +355,18 @@ export default function App() {
     }
     setQi(n)
     setCurrent(queue[n])
-    saveSession({ pid: queuePid, qi: n, item: queue[n] })
+    saveSession({ pid: queuePid, qi: n, item: queue[n], ...(isMix ? { mix: true } : {}) })
     push(queue[n])
+    // ponytail: ใกล้หมด queue → ดึง radio เพิ่ม (endless) seed จากเพลงที่กำลังจะไป
+    if (isMix && n >= queue.length - 4) void extendMix(queue[n])
   }
 
   function prev() {
     if (queue.length === 0) return
     let n: number
-    if (shuffleOn && queue.length > 1) {
+    if (isMix) {
+      n = (qi - 1 + queue.length) % queue.length
+    } else if (shuffleOn && queue.length > 1) {
       const r = retreat(ensureRound(queue, queuePid, current?.id ?? queue[qi].id), tracksOf(queue))
       roundRef.current = r
       saveRound(queuePid)
@@ -324,7 +376,7 @@ export default function App() {
     }
     setQi(n)
     setCurrent(queue[n])
-    saveSession({ pid: queuePid, qi: n, item: queue[n] })
+    saveSession({ pid: queuePid, qi: n, item: queue[n], ...(isMix ? { mix: true } : {}) })
     push(queue[n])
   }
 
@@ -459,14 +511,15 @@ export default function App() {
           onToggleAudio={() => { const v = !audioOnly; setAudioOnly(v); try { localStorage.setItem('yt-audio-mode', v ? '1' : '0') } catch { /* ข้าม */ } }}
           onPip={pipHelp}
           onToggleCar={toggleCar}
-          onClose={() => { setCurrent(null); setQueue([]); setQi(0); setQueuePid(null) }}
+          onClose={() => { setCurrent(null); setQueue([]); setQi(0); setQueuePid(null); setIsMix(false) }}
           onEnded={queue.length > 1 ? next : undefined}
           onNext={queue.length > 1 ? next : undefined}
           onPrev={queue.length > 1 ? prev : undefined}
           shuffleOn={shuffleOn}
-          onToggleShuffle={queue.length > 1 ? toggleShuffle : undefined}
+          onToggleShuffle={!isMix && queue.length > 1 ? toggleShuffle : undefined}
           hasNext={queue.length > 1}
           hasPrev={queue.length > 1}
+          onMix={current ? () => void startMix(current) : undefined}
         />
       )}
 
@@ -491,7 +544,7 @@ export default function App() {
           <div className="section">{searched ? (liveOnly ? 'ผลการค้นหา 🔴 ไลฟ์สด' : 'ผลการค้นหา') : '🔥 Trending ไทย'}</div>
           <div className="grid">
             {list.map((v) => (
-              <VideoCard key={v.id} v={v} onPlay={play} onAdd={setPicker} />
+              <VideoCard key={v.id} v={v} onPlay={play} onAdd={setPicker} onMix={startMix} />
             ))}
           </div>
           {!loading && searched && videos.length === 0 && !error && (
@@ -625,7 +678,7 @@ export default function App() {
                     document.body.classList.remove('reorder-dragging')
                   }}
                 >⠿</span>
-                <VideoCard v={v} onPlay={(vv) => playQueue(active.items, active.items.findIndex((x) => x.id === vv.id), active.id)} onAdd={setPicker} />
+                <VideoCard v={v} onPlay={(vv) => playQueue(active.items, active.items.findIndex((x) => x.id === vv.id), active.id)} onAdd={setPicker} onMix={startMix} />
                 <div className="qbtns">
                   <button className="clear tiny" onClick={() => reorderItem(active.id, i, Math.max(0, i - 1))} disabled={i === 0} title="เลื่อนขึ้น">▲</button>
                   <button className="clear tiny" onClick={() => reorderItem(active.id, i, Math.min(active.items.length - 1, i + 1))} disabled={i === active.items.length - 1} title="เลื่อนลง">▼</button>

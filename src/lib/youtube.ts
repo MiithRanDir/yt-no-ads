@@ -1,5 +1,6 @@
 import { addQuota, COST_PLAYLIST, COST_SEARCH, COST_TRENDING } from './quota'
 import { putCached, getCachedArray, putCachedArray } from './videoCache'
+import type { RadioItem } from './radioCore'
 
 export interface VideoItem {
   id: string
@@ -248,4 +249,19 @@ export async function fetchPlaylistItems(listId: string): Promise<VideoItem[]> {
     addQuota(COST_PLAYLIST)
     return data
   }
+}
+
+// ponytail: "Mix" = radio/autoplay queue ของคลิป seed ผ่าน proxy /api/radio (Innertube)
+// ไม่กิน Data API quota (คนละ endpoint) → ไม่ addQuota; ฝั่ง browser เรียกตรง youtube.com ไม่ได้ (CORS) จึงต้องผ่าน proxy เสมอ
+export async function fetchRadio(videoId: string): Promise<VideoItem[]> {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return []
+  const r = await fetch(`/api/radio?videoId=${encodeURIComponent(videoId)}`)
+  if (!r.ok) {
+    const b = (await r.json().catch(() => ({}))) as { error?: string }
+    throw new Error(b.error ?? 'สร้าง Mix ไม่สำเร็จ')
+  }
+  const { items } = (await r.json()) as { items?: RadioItem[] }
+  const vids: VideoItem[] = (items ?? []).map((it) => ({ id: it.id, title: it.title, channel: it.channel, thumb: it.thumb }))
+  for (const v of vids) putCached(v) // ให้ VideoCard ขึ้น ⚡
+  return vids
 }

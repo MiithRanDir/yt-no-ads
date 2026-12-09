@@ -46,6 +46,16 @@ npx vercel
 
 รองรับ `play / pause / previoustrack / nexttrack / seekbackward / seekforward / seekto / toggleplaypause` + อัปเดต `positionState` ทุกวิ — ใช้งานได้กับหน้าจอล็อก iOS/Android, หูฟังบลูทูธ, CarPlay/Android Auto และปุ่มมีเดียบนคีย์บอร์ด
 
+## Mix / Radio 🎲
+
+กดปุ่ม **🎲** บนการ์ดเพลง (หรือปุ่ม **🎲 Mix** ในหน้า player) เพื่อเริ่ม "Mix" แบบ YouTube — เว็บจะดึง **radio/autoplay queue** ของคลิปนั้น (~20 เพลง) มาเล่นต่ออัตโนมัติ และ **เติม queue ให้เองเรื่อยๆ เมื่อใกล้หมด (endless)** โดย seed รอบถัดไปจากเพลงที่กำลังจะเล่น
+
+- ไม่ต้อง login Gmail — ใช้ **Innertube** (`youtubei/v1/next`) endpoint ภายในของ YouTube ผ่าน proxy `/api/radio`
+- **ไม่กิน Data API quota** (คนละ endpoint กับ search/trending) กด Mix ได้ไม่จำกัดโควตา
+ - ทำงานทั้งตอน `npm run dev` (มี vite middleware) และตอน deploy บน Vercel (`api/radio.ts`)
+- ข้อจำกัด: เป็น API ภายใน (unofficial) — ถ้า YouTube เปลี่ยนโครง JSON วันหนึ่ง ฝั่ง parser เดินหา `lockupViewModel` แบบ recursive ไว้แล้ว (ทนต่อการย้าย nesting) แต่ควรเทสซ้ำทุก 1-2 เดือน เทส: `node --experimental-strip-types scripts/radio-test.ts`
+- Mix ใช้ลำดับที่ YouTube แนะนำตรงๆ (ไม่ผ่าน smart shuffle) — ปุ่ม 🔀 จะซ่อนตอนเป็น Mix
+
 ## หมายเหตุ
 
 - ไม่มี key → หน้า Trending จะว่าง แต่ code ไม่พัง; ช่อง search จะแจ้งเตือนให้ใส่ key

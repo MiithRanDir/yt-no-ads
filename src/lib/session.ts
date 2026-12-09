@@ -6,6 +6,7 @@ export interface PlaySession {
   qi: number
   item: VideoItem
   at: number
+  mix?: boolean // ponytail: กำลังเล่นเป็น Mix (radio) อยู่ → เปิดแอปใหม่ต่อ mix + extend ต่อได้
 }
 
 const KEY = 'yt-session:v1'
@@ -17,7 +18,7 @@ export function loadSession(): PlaySession | null {
     const s = JSON.parse(raw) as Partial<PlaySession>
     if (!s.item || typeof s.item.id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(s.item.id)) return null
     if (typeof s.qi !== 'number' || s.qi < 0) return null
-    return { pid: typeof s.pid === 'string' ? s.pid : null, qi: Math.floor(s.qi), item: s.item, at: Date.now() }
+    return { pid: typeof s.pid === 'string' ? s.pid : null, qi: Math.floor(s.qi), item: s.item, at: Date.now(), ...(s.mix === true ? { mix: true } : {}) }
   } catch {
     return null
   }

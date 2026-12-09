@@ -19,6 +19,7 @@ interface Props {
   onToggleAudio?: () => void
   onPip?: () => void
   onToggleCar?: () => void
+  onMix?: () => void
 }
 
 // ponytail: IFrame API จับ event จบคลิป (ENDED=0) เพื่อ auto-next ไม่ใช้ timer
@@ -74,7 +75,7 @@ function plainSrc(id: string) {
   return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`
 }
 
-export default function Player({ id, onClose, onEnded, onNext, onPrev, shuffleOn, onToggleShuffle, hasNext, hasPrev, track, audioOnly, context, loopOne, onToggleLoop, onToggleAudio, onPip, onToggleCar }: Props) {
+export default function Player({ id, onClose, onEnded, onNext, onPrev, shuffleOn, onToggleShuffle, hasNext, hasPrev, track, audioOnly, context, loopOne, onToggleLoop, onToggleAudio, onPip, onToggleCar, onMix }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<ApiPlayer | null>(null)
@@ -388,6 +389,7 @@ export default function Player({ id, onClose, onEnded, onNext, onPrev, shuffleOn
                 🔂
               </button>
             )}
+            {onMix && <button className="sp-glyph" onClick={onMix} title="🎲 Mix — เริ่ม radio จากเพลงนี้">🎲</button>}
             <button className="sp-glyph" onClick={onClose} title="ปิด (Esc)">✕</button>
           </div>
           {onPip && (
@@ -404,6 +406,7 @@ export default function Player({ id, onClose, onEnded, onNext, onPrev, shuffleOn
             <button className={shuffleOn ? 'close' : 'close off'} onClick={onToggleShuffle} title="สุ่มอัจฉริยะ — ไม่เล่นซ้ำจนครบ playlist, ไม่เล่นศิลปินเดิมติดกัน, ต่อรอบเดิมแม้ปิดจอหรือเปิดแอปใหม่">🔀</button>
           </>
         )}
+        {onMix && <button className="close" onClick={onMix} title="🎲 Mix — เริ่ม radio เล่นต่อจากเพลงนี้เอง">🎲 Mix</button>}
         <button className="close" onClick={() => setMini(true)} title="ย่อลงแถบล่าง (เพลงเล่นต่อ)">🗕 ย่อ</button>
         <button className="close" onClick={full} title="เต็มจอ (F)">⛶ เต็มจอ</button>
         <button className="close" onClick={onClose} title="ปิด (Esc)">✕ ปิด</button>
