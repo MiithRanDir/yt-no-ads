@@ -46,6 +46,8 @@ npx vercel
 
 รองรับ `play / pause / previoustrack / nexttrack / seekbackward / seekforward / seekto / toggleplaypause` + อัปเดต `positionState` ทุกวิ — ใช้งานได้กับหน้าจอล็อก iOS/Android, หูฟังบลูทูธ, CarPlay/Android Auto และปุ่มมีเดียบนคีย์บอร์ด
 
+**ปุ่ม media hardware (Fn+Prev/Next) ตอนอยู่เบื้องหลัง:** YouTube เล่นใน iframe ข้าม origin → media session เป็นของ iframe ไม่ใช่ parent ทำให้ handler บน parent ไม่ถูกเรียก (Spotify ใช้งานได้เพราะเล่นใน top document เอง) — แก้โดยเปิด `<audio>` เงียบวนซ้ำใน parent (`src/lib/silentAudio.ts`) ให้ parent เป็น active media session → media keys route มาที่ parent แล้ว handler ทำงานจริง
+
 ## Mix / Radio 🎲
 
 กดปุ่ม **🎲** บนการ์ดเพลง (หรือปุ่ม **🎲 Mix** ในหน้า player) เพื่อเริ่ม "Mix" แบบ YouTube — เว็บจะดึง **radio/autoplay queue** ของคลิปนั้น (~20 เพลง) มาเล่นต่ออัตโนมัติ และ **เติม queue ให้เองเรื่อยๆ เมื่อใกล้หมด (endless)** โดย seed รอบถัดไปจากเพลงที่กำลังจะเล่น

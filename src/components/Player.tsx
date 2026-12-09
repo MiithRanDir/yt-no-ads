@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
+import { ensureSilentAudio, stopSilentAudio } from '../lib/silentAudio'
 
 interface Props {
   id: string
@@ -145,6 +146,16 @@ export default function Player({ id, onClose, onEnded, onNext, onPrev, shuffleOn
       if (playingRef.current) p.pauseVideo(); else p.playVideo()
     }))
   }, [])
+
+  // ponytail: <audio> เงียบใน parent ให้ media session เป็นของ parent (ไม่ใช่ YouTube iframe ข้าม origin)
+  // → OS media keys (Fn+Prev/Next) ถึงจะเรียก setActionHandler ด้านบนได้จริง (เทียบเท่า Spotify ที่เล่นใน top document)
+  useEffect(() => {
+    ensureSilentAudio()
+    return () => stopSilentAudio()
+  }, [])
+  useEffect(() => {
+    if (playing) ensureSilentAudio() // re-assert ทุกครั้งที่เริ่มเล่น (กัน autoplay ถูกบล็อกครั้งแรก)
+  }, [playing])
 
   // เปิดจอเพลง: ล็อกสกรอลล์พื้นหลังไว้ จอเดียวพอ ไม่ซ้อนกัน
   useEffect(() => {
