@@ -1,7 +1,7 @@
 // เทส radioCore: (1) pure parse — ทดสอบ seed-drop / dedupe / cap / map field
 //                 (2) live — ยิง Innertube จริง ต้องได้ queue ที่ videoId ถูก format
 // รัน: node --experimental-strip-types scripts/radio-test.ts
-import { fetchRadioQueue, __test } from '../src/lib/radioCore.ts'
+import { fetchRadioQueue, __test } from '../api/radio.ts'
 
 let failed = 0
 function assert(cond: boolean, msg: string) {

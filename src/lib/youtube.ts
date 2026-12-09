@@ -1,6 +1,5 @@
 import { addQuota, COST_PLAYLIST, COST_SEARCH, COST_TRENDING } from './quota'
 import { putCached, getCachedArray, putCachedArray } from './videoCache'
-import type { RadioItem } from './radioCore'
 
 export interface VideoItem {
   id: string
@@ -260,7 +259,7 @@ export async function fetchRadio(videoId: string): Promise<VideoItem[]> {
     const b = (await r.json().catch(() => ({}))) as { error?: string }
     throw new Error(b.error ?? 'สร้าง Mix ไม่สำเร็จ')
   }
-  const { items } = (await r.json()) as { items?: RadioItem[] }
+  const { items } = (await r.json()) as { items?: { id: string; title: string; channel: string; thumb: string }[] }
   const vids: VideoItem[] = (items ?? []).map((it) => ({ id: it.id, title: it.title, channel: it.channel, thumb: it.thumb }))
   for (const v of vids) putCached(v) // ให้ VideoCard ขึ้น ⚡
   return vids

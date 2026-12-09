@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import { fetchRadioQueue } from './src/lib/radioCore'
+import { fetchRadioQueue } from './api/radio'
 
 // ponytail: dev middleware ให้ /api/radio ทำงานตอน `npm run dev` (Vercel proxy มีแค่ตอน deploy/vercel dev)
 // logic เดียวกับ api/radio.ts — ใช้ shared fetchRadioQueue

@@ -53,7 +53,8 @@ npx vercel
 - ไม่ต้อง login Gmail — ใช้ **Innertube** (`youtubei/v1/next`) endpoint ภายในของ YouTube ผ่าน proxy `/api/radio`
 - **ไม่กิน Data API quota** (คนละ endpoint กับ search/trending) กด Mix ได้ไม่จำกัดโควตา
  - ทำงานทั้งตอน `npm run dev` (มี vite middleware) และตอน deploy บน Vercel (`api/radio.ts`)
-- ข้อจำกัด: เป็น API ภายใน (unofficial) — ถ้า YouTube เปลี่ยนโครง JSON วันหนึ่ง ฝั่ง parser เดินหา `lockupViewModel` แบบ recursive ไว้แล้ว (ทนต่อการย้าย nesting) แต่ควรเทสซ้ำทุก 1-2 เดือน เทส: `node --experimental-strip-types scripts/radio-test.ts`
+- ข้อจำกัด: เป็น API ภายใน (unofficial) — ถ้า YouTube เปลี่ยนโครง JSON วันหนึ่ง ฝั่ง parser เดินหา `lockupViewModel` แบบ recursive + fallback renderer เก่า + ลอง client WEB→MWEB→ANDROID (ทน datacenter IP) แต่ควรเทสซ้ำทุก 1-2 เดือน เทส: `node --experimental-strip-types scripts/radio-test.ts`
+- ⚠️ `api/radio.ts` ต้อง **self-contained** (ห้าม import จาก `src/`) — Vercel zero-config ไม่ bundle import ข้ามโฟลเดอร์ `api/` จะ 500 ตัวเปล่า
 - Mix ใช้ลำดับที่ YouTube แนะนำตรงๆ (ไม่ผ่าน smart shuffle) — ปุ่ม 🔀 จะซ่อนตอนเป็น Mix
 
 ## หมายเหตุ
